@@ -181,6 +181,15 @@ async function peekNewTab(main, withY = false) {
     check(l === "s", `f markiert Knopf unter der Statuszeile unten rechts (${l})`);
     await keys("s"); await sleep(200); check(await log() === "close", "f s klickt ihn");
 
+    await open(`${base}/table.html`);
+    await keys("f"); await sleep(200); l = await labels();
+    const pos = await js('const m = [...document.querySelector("vim-keys-hints").shadowRoot.children]; return m.map(x => x.dataset.label + "@" + parseInt(x.style.left)).join(" ")');
+    check(l === "s,a" && parseInt(pos.split(" ")[0].split("@")[1]) > 40, `Tabellenzeile: Marker neben der Checkbox, nicht darauf (${pos})`);
+    await keys("s"); await sleep(200);
+    check(await log() === "row", `f s öffnet die Zeile statt die Checkbox-Zelle zu treffen (${await log()})`);
+    await keys("fa"); await sleep(200);
+    check(await log() === "row|cb:true", `f a schaltet die Checkbox (${await log()})`);
+
     section("Hints rotieren");
     const topHint = () => js('const m = [...document.querySelector("vim-keys-hints").shadowRoot.children]; return m.reduce((a, b) => +b.style.zIndex > +a.style.zIndex ? b : a).dataset.label');
     await open(`${base}/overlap.html`);

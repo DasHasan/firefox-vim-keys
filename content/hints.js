@@ -26,14 +26,43 @@ const hints = (() => {
     return getComputedStyle(el).cursor === "pointer" && parent && getComputedStyle(parent).cursor !== "pointer";
   }
 
+  const hitAt = (el, x, y) => (el.getRootNode().elementFromPoint || document.elementFromPoint).call(el.getRootNode(), x, y);
+
+  // Liegt am Punkt ein eigenes Bedienelement innerhalb von el (z. B. Checkbox-Zelle in einer klickbaren Tabellenzeile)?
+  const CONTROL = "a[href],button,input,select,textarea,label,[role=checkbox],[role=button],[role=link],[role=switch]";
+  function nestedControl(el, hit) {
+    for (let n = hit; n && n !== el; n = n.parentElement || n.getRootNode().host)
+      if (n.nodeType === 1 && (n.matches(CONTROL) || n.querySelector(CONTROL))) return true;
+    return false;
+  }
+
+  // sichtbares Rechteck für den Marker; der Klickpunkt landet in vkPoints. Trifft der Standardpunkt (links,
+  // mittig) ein verschachteltes Bedienelement, weiter rechts eine freie Stelle suchen (Zeile statt Checkbox).
   function hitRect(el) {
     for (const r of el.getClientRects()) {
       if (r.width < 3 || r.height < 3 || r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) continue;
       const x = Math.min(Math.max(r.left + Math.min(r.width / 2, 8), 0), innerWidth - 1);
       const y = Math.min(Math.max(r.top + r.height / 2, 0), innerHeight - 1);
-      let hit = (el.getRootNode().elementFromPoint || document.elementFromPoint).call(el.getRootNode(), x, y);
-      if (hit && (hit === el || el.contains(hit) || hit.contains(el) && hit.localName === "label")) return r;
-      if (hit && el.contains(hit.getRootNode().host)) return r;
+      const hit = hitAt(el, x, y);
+      const inside = hit && (hit === el || el.contains(hit) || el.contains(hit.getRootNode().host));
+      if (!inside && !(hit && hit.contains(el) && hit.localName === "label")) continue;
+      vkPoints.delete(el);
+      if (inside && hit !== el && nestedControl(el, hit)) {
+        // bevorzugt eine Stelle mit Text: leere Spalten (Napta: Aufklapp-Spalte) ignorieren Zeilenklicks oft
+        const right = Math.min(r.right, innerWidth) - 1;
+        let free = null;
+        for (let x2 = x + 24; x2 < right; x2 += 24) {
+          const h2 = hitAt(el, x2, y);
+          if (!h2 || !(h2 === el || el.contains(h2)) || nestedControl(el, h2)) continue;
+          if (h2.innerText?.trim()) { free = x2; break; }
+          free ??= x2;
+        }
+        if (free !== null) {
+          vkPoints.set(el, { x: free, y });
+          return { left: free - 4, top: r.top, right: r.right, bottom: r.bottom, width: r.right - free + 4, height: r.height };
+        }
+      }
+      return r;
     }
     return null;
   }
@@ -166,6 +195,9 @@ const hints = (() => {
 
 // --- Aktionen auf dem gewählten Element ------------------------------------------------------------
 
+// Klickpunkt pro Element, falls hitRect ihn vom Standard (links, mittig) weg verschoben hat
+const vkPoints = new WeakMap();
+
 function vkMouse(el, type, button = 0) {
   const r = el.getBoundingClientRect();
   const init = { bubbles: true, cancelable: true, composed: true, view: window, button, buttons: button === 2 ? 2 : type.endsWith("down") ? 1 : 0,
@@ -179,7 +211,7 @@ function vkMouse(el, type, button = 0) {
 // äußeren Element nie erreichen würde.
 function vkTarget(el) {
   const r = el.getBoundingClientRect();
-  const x = r.left + Math.min(r.width / 2, 8), y = r.top + r.height / 2;
+  const { x, y } = vkPoints.get(el) ?? { x: r.left + Math.min(r.width / 2, 8), y: r.top + r.height / 2 };
   let hit = (el.getRootNode().elementFromPoint || document.elementFromPoint).call(el.getRootNode(), x, y);
   while (hit && vkShadow(hit)) { const inner = vkShadow(hit).elementFromPoint(x, y); if (!inner || inner === hit) break; hit = inner; }
   if (!hit || hit === el) return el;
