@@ -1,0 +1,6 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Refocus</title></head>
+<!-- wie Slacks 2FA-Seite: holt den Fokus bei jedem blur sofort zurück -->
+<body><input id="code" autofocus>
+<script>window.blurs = 0; code.addEventListener("blur", () => { blurs++; code.focus(); });</script>
+</body></html>

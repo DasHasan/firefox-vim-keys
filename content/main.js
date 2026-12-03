@@ -39,12 +39,31 @@ function isEditable(el) {
   return (el.localName === "textarea" || el.localName === "input" && !NON_TEXT.test(el.type)) && !el.readOnly;
 }
 
+// Seiten, die den Fokus bei blur sofort zurückholen (z. B. Slacks 2FA-Codefeld), würden mit uns endlos
+// Fokus-Pingpong spielen: nach wenigen Versuchen gibt grabBackFocus auf und lässt der Seite den Fokus.
+const GRAB_LIMIT = 3;
+let grabs = 0;
 function grabBackFocus() {
   const el = deepActive();
-  if (!userActed && isEditable(el) && !exclusion()?.disabled) el.blur();
+  if (userActed || !isEditable(el) || exclusion()?.disabled) return;
+  if (++grabs > GRAB_LIMIT) { userActed = true; return; }
+  el.blur();
 }
 addEventListener("focusin", e => { if (e.isTrusted && !userActed) grabBackFocus(); }, true);
-addEventListener("mousedown", e => { if (e.isTrusted) userActed = true; }, true);
+addEventListener("mousedown", e => { if (e.isTrusted) { userActed = true; guardUntil = 0; } }, true);
+
+// Nach einem Hint-Klick (z. B. Kanalwechsel in Slack) fokussieren Web-Apps gern ihr Eingabefeld:
+// kurz danach holen wir den Fokus zurück, bis der Nutzer selbst eine Taste drückt oder klickt.
+const GUARD_MS = 1500;
+let guardUntil = 0, guardGrabs = 0;
+function guardFocus() { guardUntil = Date.now() + GUARD_MS; guardGrabs = 0; }
+addEventListener("focusin", e => {
+  if (!e.isTrusted || Date.now() > guardUntil || exclusion()?.disabled) return;
+  const el = deepActive();
+  if (!isEditable(el)) return;
+  if (++guardGrabs > GRAB_LIMIT) { guardUntil = 0; return; }   // Seite besteht darauf
+  el.blur();
+}, true);
 
 function swallow(e) {
   e.preventDefault();
@@ -68,7 +87,7 @@ addEventListener("keyup", e => {
 // (Dialog/Chat schließen), mit <c-[> verlässt man nur die eigenen Modi
 addEventListener("keydown", e => {
   if (!e.isTrusted || e.isComposing) return;
-  userActed = true;
+  userActed = true; guardUntil = 0;
   const name = VK.keyName(e);
   if (!name) return;
   if (name !== "<c-[>") return onKeyDown(e, name);
@@ -133,8 +152,14 @@ function run(cmd, n, opts, e) {
 
 // --- Scrollen ---------------------------------------------------------------------------------
 
-let lastClicked = null, cachedScroller = null;
-addEventListener("click", e => { if (e.isTrusted) lastClicked = e.composedPath()[0]; }, true);
+let lastClicked = null, clickPath = [], cachedScroller = null;
+// ganzer Pfad: Web-Apps rendern das angeklickte Element oft neu (Slack-Kanaleintrag nach dem Wechsel),
+// dann zählt der nächste noch vorhandene Vorfahre (z. B. die Kanalliste)
+addEventListener("click", e => { if (e.isTrusted) { clickPath = e.composedPath().filter(n => n.nodeType === 1); lastClicked = clickPath[0]; } }, true);
+function clickedEl() {
+  if (lastClicked?.isConnected) return lastClicked;
+  return clickPath.find(n => n.isConnected && n !== document.body && n !== document.documentElement) || null;
+}
 
 // Scrollbereich [lo, hi] einer Achse, null wenn nicht scrollbar. Umgekehrte Layouts (z. B. Chat-Verläufe
 // mit column-reverse, RTL): Position läuft von -(size-view) bis 0, „oben“ ist dann -max statt 0
@@ -160,7 +185,7 @@ function canScroll(el, axis, dir) {
 function scrollTarget(axis, dir) {
   // angeklickter/per f gewählter Bereich: am Rand dort bleiben, statt auf einen anderen Scroller (z. B. die Liste daneben) zu springen
   let atEdge = null;
-  for (let el = lastClicked?.isConnected ? lastClicked : deepActive(); el && el !== document.body && el !== document.documentElement; el = el.parentElement || el.getRootNode().host) {
+  for (let el = clickedEl() || deepActive(); el && el !== document.body && el !== document.documentElement; el = el.parentElement || el.getRootNode().host) {
     if (el.nodeType !== 1) continue;
     if (canScroll(el, axis, dir)) return el;
     if (!atEdge && scrollRange(el, axis)) atEdge = el;
@@ -177,14 +202,15 @@ function scrollTarget(axis, dir) {
   }
   const se = document.scrollingElement || document.documentElement;
   if (canScroll(se, axis, dir)) return se;
-  // z. B. Web-Apps, deren Inhalt in einem eigenen Container scrollt: größten sichtbaren nehmen
-  if (!(cachedScroller?.isConnected && canScroll(cachedScroller, axis, dir))) {
+  // z. B. Web-Apps, deren Inhalt in einem eigenen Container scrollt: größten sichtbaren nehmen. Unabhängig
+  // von der Richtung, damit es am Rand dort stehen bleibt (Slack: Verlauf unten -> j scrollt nicht die Kanalliste)
+  if (!(cachedScroller?.isConnected && scrollRange(cachedScroller, axis))) {
     cachedScroller = null;
     let best = 0;
     for (const el of document.body ? document.body.querySelectorAll("*") : []) {
       if (el.clientHeight < 50 || el.clientWidth < 50) continue;
       const area = el.clientWidth * el.clientHeight;
-      if (area > best && canScroll(el, axis, dir)) { best = area; cachedScroller = el; }
+      if (area > best && scrollRange(el, axis)) { best = area; cachedScroller = el; }
     }
   }
   return cachedScroller || se;

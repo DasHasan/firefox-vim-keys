@@ -1,0 +1,12 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Tree</title>
+<style>[role=treeitem], .chan { cursor: pointer; padding: 4px; }</style></head>
+<!-- wie Slacks Kanalliste: Hint am äußeren role=treeitem, Klickhandler nur am inneren div,
+     der danach (verzögert) das Eingabefeld fokussiert -->
+<body><div role="tree">
+  <div role="treeitem" tabindex="-1"><div class="chan" data-id="1"><span>allgemein</span></div></div>
+  <div role="treeitem" tabindex="-1"><div class="chan" data-id="2"><span>random</span></div></div>
+</div>
+<textarea id="composer"></textarea>
+<script>window.log = []; for (const c of document.querySelectorAll(".chan")) c.addEventListener("click", () => { log.push("chan:" + c.dataset.id); setTimeout(() => composer.focus(), 200); });</script>
+</body></html>

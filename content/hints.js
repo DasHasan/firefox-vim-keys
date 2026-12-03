@@ -174,6 +174,19 @@ function vkMouse(el, type, button = 0) {
   return el.dispatchEvent(new C(type, type.startsWith("pointer") ? { ...init, pointerType: "mouse", isPrimary: true } : init));
 }
 
+// Wie eine echte Maus: das innerste Element am Klickpunkt treffen (auch in Shadow-DOM), solange es in el liegt.
+// Web-Apps hängen Handler oft an ein inneres Element (Slack: Kanal-div im role=treeitem), die ein Event am
+// äußeren Element nie erreichen würde.
+function vkTarget(el) {
+  const r = el.getBoundingClientRect();
+  const x = r.left + Math.min(r.width / 2, 8), y = r.top + r.height / 2;
+  let hit = (el.getRootNode().elementFromPoint || document.elementFromPoint).call(el.getRootNode(), x, y);
+  while (hit && vkShadow(hit)) { const inner = vkShadow(hit).elementFromPoint(x, y); if (!inner || inner === hit) break; hit = inner; }
+  if (!hit || hit === el) return el;
+  for (let n = hit; n; n = n.parentElement || n.getRootNode().host) if (n === el) return hit;
+  return el;
+}
+
 function linkUrl(el) {
   const a = el.closest("a[href]");
   return a && !/^javascript:/i.test(a.getAttribute("href")) ? a.href : null;
@@ -181,15 +194,17 @@ function linkUrl(el) {
 
 function vkClick(el) {
   if (isEditable(el) || el.localName === "select") { el.focus(); if (el.localName === "select") try { el.showPicker(); } catch {} return; }
-  vkMouse(el, "pointerdown"); vkMouse(el, "mousedown");
+  const t = vkTarget(el);
+  guardFocus();
+  vkMouse(t, "pointerdown"); vkMouse(t, "mousedown");
   if (el.focus && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
-  vkMouse(el, "pointerup"); vkMouse(el, "mouseup");
-  el.click();
+  vkMouse(t, "pointerup"); vkMouse(t, "mouseup");
+  if (t.click) t.click(); else vkMouse(t, "click");   // SVG-Elemente (Icons in Knöpfen) haben kein click()
 }
 
 // Scrollbereich als Ziel für j/k/d/u/gg/G merken (wie ein Klick hinein) und kurz umranden
 function vkFocusScroller(el) {
-  lastClicked = el;
+  lastClicked = el; clickPath = [el];
   window.focus();
   const r = el.getBoundingClientRect();
   const box = vkEl("div", `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;` +
@@ -206,10 +221,12 @@ function vkOpenInTab(el, active) {
 }
 
 function vkHover(el) {
+  el = vkTarget(el);
   for (const t of ["pointerover", "pointerenter", "mouseover", "mouseenter", "pointermove", "mousemove"]) vkMouse(el, t);
 }
 
 function vkContextMenu(el) {
+  el = vkTarget(el);
   vkMouse(el, "pointerdown", 2); vkMouse(el, "mousedown", 2);
   vkMouse(el, "pointerup", 2); vkMouse(el, "mouseup", 2);
   vkMouse(el, "contextmenu", 2);

@@ -101,6 +101,9 @@ async function peekNewTab(main, withY = false) {
     check(await js("return document.activeElement.id") !== "q", "Autofocus wird zurückgeholt");
     await keys("gi"); check(await js("return document.activeElement.id") === "q", "gi fokussiert Eingabefeld");
 
+    await open(`${base}/refocus.html`, 500);
+    check(await js("return document.activeElement.id") === "code" && await js("return blurs") <= 5, "Seite, die den Fokus zurückholt, hängt nicht und behält ihn");
+
     section("Tabs");
     const vis = () => js("return document.visibilityState");
     await open(`${base}/long.html`);
@@ -164,6 +167,20 @@ async function peekNewTab(main, withY = false) {
     ({ u } = await peekNewTab(main));
     check(u === `${base}/long.html`, `yf a kopiert Link-URL (${u})`);
 
+    await open(`${base}/tree.html`);
+    await keys("f"); await sleep(200); l = await labels();
+    await keys("a"); await sleep(200);
+    check(await log() === "chan:2", `f a klickt inneres Element mit Handler (Slack-Kanalliste) (${l} -> ${await log()})`);
+    await sleep(300);
+    check(await js("return document.activeElement.id") !== "composer", "nach Hint-Klick holt die Seite den Fokus nicht ins Eingabefeld");
+    await keys("gi"); check(await js("return document.activeElement.id") === "composer", "gi fokussiert das Eingabefeld danach trotzdem");
+    await keys(esc);
+
+    await open(`${base}/corner.html`);
+    await keys("f"); await sleep(200); l = await labels();
+    check(l === "s", `f markiert Knopf unter der Statuszeile unten rechts (${l})`);
+    await keys("s"); await sleep(200); check(await log() === "close", "f s klickt ihn");
+
     section("Hints rotieren");
     const topHint = () => js('const m = [...document.querySelector("vim-keys-hints").shadowRoot.children]; return m.reduce((a, b) => +b.style.zIndex > +a.style.zIndex ? b : a).dataset.label');
     await open(`${base}/overlap.html`);
@@ -198,6 +215,20 @@ async function peekNewTab(main, withY = false) {
     check(await js("return chat.scrollTop + chat.scrollHeight - chat.clientHeight") <= 1, "gg im Verlauf (column-reverse) geht nach oben");
     await keys("F"); await sleep(200); check(await scrollers() === "", "F zeigt keine Scrollbereiche");
     await keys(esc);
+
+    section("Scrollen ohne Auswahl leakt nicht");
+    await open(`${base}/panes.html`);
+    await keys("j"); await sleep(500);
+    check(await js("return list.scrollTop") === 0 && Math.round(await js("return chat.scrollTop")) === 0, "j mit Verlauf am unteren Rand scrollt nicht die Chatliste");
+    await keys("k"); await sleep(500);
+    check(await js("return chat.scrollTop") < 0, "k scrollt den Verlauf (größter Bereich)");
+    await open(`${base}/panes.html`);
+    await ff.click("#list p:nth-child(3)");
+    await js("list.children[2].replaceWith(Object.assign(document.createElement('p'), { textContent: 'neu' })); return 1");   // wie Slack: angeklicktes Element neu gerendert
+    await keys("k"); await sleep(500);
+    check(Math.round(await js("return chat.scrollTop")) === 0 && await js("return list.scrollTop") === 0, "k mit Chatliste oben scrollt nicht den Verlauf, auch wenn das angeklickte Element neu gerendert wurde");
+    await keys("j"); await sleep(500);
+    check(await js("return list.scrollTop") > 0, "j scrollt dann die Chatliste");
 
     section("Hints über Frames");
     await open(`${base}/frames.html`, 800);
