@@ -1,7 +1,7 @@
 // Link-Hints über alle Frames eines Tabs: background.js fragt jeden sichtbaren Frame nach seinen anklickbaren
 // Elementen, vergibt die Labels gemeinsam und verteilt die getippten Buchstaben. Jeder Frame zeichnet seine
 // Marker selbst (keine Koordinaten über Frame-Grenzen), der Frame mit dem gewählten Element führt die Aktion aus.
-// Shadow-DOM bewusst "open", damit test-vim-keys.ps1 die Marker lesen kann (enthält nur die Buchstaben).
+// Shadow-DOM bewusst "open", damit test-vim-keys.js die Marker lesen kann (enthält nur die Buchstaben).
 "use strict";
 
 const hints = (() => {

@@ -1,4 +1,4 @@
-"""Für den AMO-Upload packen:  python tools/pack.py  ->  dist/vim-keys-<version>.zip
+"""Für den AMO-Upload packen:  python3 tools/pack.py  ->  dist/vim-keys-<version>.zip
 Nur die Erweiterungsdateien, ohne test/, tools/, dist/, Git-Dateien, README und CLAUDE.md (Pfade mit Schrägstrich, sonst lehnt AMO ab)."""
 import json, os, zipfile
 
