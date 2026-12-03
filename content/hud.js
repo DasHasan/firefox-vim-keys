@@ -29,7 +29,8 @@ function vkEl(tag, css, text) {
 }
 
 const hud = (() => {
-  const o = vkOverlay("vim-keys-hud", "right:12px;bottom:12px;");
+  // pointer-events:none: die Statuszeile verdeckt sonst Elemente unten rechts für Hints (elementFromPoint) und Maus
+  const o = vkOverlay("vim-keys-hud", "right:12px;bottom:12px;pointer-events:none;");
   const box = vkEl("div", "font:13px/1.4 system-ui,sans-serif;color:#eee;background:#222d;padding:4px 10px;" +
     "border-radius:4px;box-shadow:0 1px 4px #0006;white-space:pre;max-width:60vw;overflow:hidden;text-overflow:ellipsis");
   o.root.append(box);
