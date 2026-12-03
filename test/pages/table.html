@@ -1,0 +1,9 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Tabelle</title>
+<style>table{border-collapse:collapse;width:800px} td{padding:8px 12px;border-bottom:1px solid #ccc} tr.row{cursor:pointer}</style></head>
+<!-- wie Napta: ganze Zeile klickbar, erste Zelle mit eigener Checkbox, danach eine leere Spalte ohne Zeilenklick -->
+<body><table><tbody>
+  <tr class="row" id="r1"><td id="cbcell"><input type="checkbox" id="cb"></td><td class="dead" style="width:40px"></td><td>Kunde GmbH</td><td>1.1.2027</td></tr>
+</tbody></table>
+<script>window.log = []; r1.addEventListener("click", () => log.push("row")); cb.addEventListener("change", () => log.push("cb:" + cb.checked)); for (const c of [cbcell, ...document.querySelectorAll(".dead")]) c.addEventListener("click", e => e.stopPropagation());   // Checkbox- und leere Aufklapp-Zelle öffnen die Zeile nicht</script>
+</body></html>
