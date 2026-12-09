@@ -30,9 +30,12 @@ const hints = (() => {
 
   // Liegt am Punkt ein eigenes Bedienelement innerhalb von el (z. B. Checkbox-Zelle in einer klickbaren Tabellenzeile)?
   const CONTROL = "a[href],button,input,select,textarea,label,[role=checkbox],[role=button],[role=link],[role=switch]";
+  // Nur der Treffer selbst darf ein Bedienelement enthalten (Zelle um die Checkbox); bei Vorfahren zählt das nicht,
+  // sonst gilt jede Stelle als Bedienelement, sobald ein Wrapper eins enthält (Confluence: Chevron im Seitenbaum-Link).
   function nestedControl(el, hit) {
+    if (hit.nodeType === 1 && hit !== el && hit.querySelector(CONTROL)) return true;
     for (let n = hit; n && n !== el; n = n.parentElement || n.getRootNode().host)
-      if (n.nodeType === 1 && (n.matches(CONTROL) || n.querySelector(CONTROL))) return true;
+      if (n.nodeType === 1 && n.matches(CONTROL)) return true;
     return false;
   }
 
