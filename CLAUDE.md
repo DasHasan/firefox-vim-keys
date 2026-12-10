@@ -1,7 +1,7 @@
 ﻿# firefox-vim-keys (Vim Keys)
 
 Eigene Vim-Tastatursteuerung für Firefox als Ersatz für Vimium C (Supply-Chain-Risiko fremder Add-ons vermeiden).
-Eigenständiges Repo (github.com/DasHasan/firefox-vim-keys, privat), seit 28.10.2026 unabhängig vom Werkzeug-Repo
+Eigenständiges Repo (github.com/DasHasan/firefox-vim-keys, öffentlich), seit 28.10.2026 unabhängig vom Werkzeug-Repo
 `firefox-extensions` (dort noch: Vimium-C-Quellen unter `upstream/vimium-c`, nur zum Lesen, und die genutzte Vimium-C-Konfiguration).
 
 ## Umfang (abgestimmt 26.10.2026)
@@ -18,19 +18,21 @@ Eigenständiges Repo (github.com/DasHasan/firefox-vim-keys, privat), seit 28.10.
 - `shared/keys.js` (Befehle, Tastennamen, Parser, Ausnahmeregeln; auch von der Optionsseite genutzt), `content/`
   (Tastenlogik, HUD/Hilfe, Hints, Suche, Visual, Marken, Vomnibar), `background.js` (Tabs, Zwischenablage,
   Vomnibar-Vorschläge; Rechte `bookmarks`, `history`, kein `tabs` – Host-Rechte reichen für Titel/URL), `options/`
-- `tools/` – `start-test-firefox.ps1`, `serve.ps1`, `Marionette.ps1`, `pack.py` (Kopien aus `firefox-extensions`, hier eigenständig gepflegt)
+- `tools/` – `start-test-firefox.js`, `serve.js`, `marionette.js` (Node, seit 03.12. statt der PowerShell-Skripte, laufen auch
+  unter Linux), `pack.py`
 - `dist/` – gepackte Zips und signierte xpi, nicht im Repo
 - Gecko-ID `vim-keys@firefox-extensions.local` **nicht ändern** (AMO würde sonst ein neues Add-on anlegen)
 - Overlays (`vkOverlay` in `content/hud.js`) sind `popover`s und gehen bei jedem `attach()` neu in den Top-Layer,
   damit sie über modalen `<dialog>`s/Vollbild liegen und nicht `inert` sind
 
 ## Testen
-- `node test/unit-vim-keys.js`; Browser: `& .\tools\start-test-firefox.ps1; if ($?) { & .\test\test-vim-keys.ps1 }`
-  (PowerShell-Tool, ohne `-ExecutionPolicy Bypass`). Wegwerf-Profil `%TEMP%\ff-vim-keys-test-profile`, Marionette-Port 2829,
-  Testseiten `test/pages/` über `http://localhost:8765/` und `:8766` (zweite Origin für Frame-Tests)
-- Danach Testinstanz und `tools\serve.ps1`-Prozess beenden
+- `node test/unit-vim-keys.js`; Browser: `node tools/start-test-firefox.js && node test/test-vim-keys.js`
+  (Optionen `--headless`, `--reset`; `FIREFOX=/pfad/firefox` wählt ein anderes Firefox). Wegwerf-Profil
+  `ff-vim-keys-test-profile` im Temp-Ordner, Marionette-Port 2829, Testseiten `test/pages/` über `http://localhost:8765/`
+  und `:8766` (zweite Origin für Frame-Tests, Server `tools/serve.js`)
+- Danach Testinstanz und `tools/serve.js`-Prozess beenden
 - Stolpersteine: Content-Scripts nicht auf `file://`; Marionette nicht auf `about:`/`moz-extension://`; nach Codeänderung
-  Testfirefox neu starten, nach neuer Content-Script-Datei `-Reset`; Fokus per Skript wird von grabBackFocus zurückgeholt →
+  Testfirefox neu starten, nach neuer Content-Script-Datei `--reset`; Fokus per Skript wird von grabBackFocus zurückgeholt →
   echt klicken (`WebDriver:ElementClick`); Optionsseite/Ausnahmeregeln (`storage`) nur per Unit-Test prüfbar
 - Hints über Frames: background.js sammelt reihum aus allen sichtbaren Frames (`runtime.getFrameId`), vergibt Labels gemeinsam
 - Echte Seiten mit Login (z. B. LinkedIn): Nutzer meldet sich im Test-Firefox an, das Wegwerf-Profil behält die Sitzung
@@ -45,7 +47,11 @@ Signatur (0.1.2: ca. 5 Min.) und legt das GitHub-Release mit `vim-keys-<v>.xpi` 
 (AMO-API-Schlüssel; Secret nicht per PowerShell-Pipe setzen, sondern interaktiv `gh secret set`). Push von Workflow-Dateien
 braucht `gh auth refresh -s workflow`. Fallback von Hand: AMO-Entwicklerecke → Neue Version, „Selbständig“, Quelltext „Nein“.
 
-## Stand (26.11.2026)
+## Stand (10.12.2026)
+- `CLAUDE.md` ist global per `~/.gitignore` ausgeschlossen, hier mit `git add -f` eingecheckt
+- 0.1.9 (09.12.): Confluence-Seitenbaum-Links per Hint öffnen (Klick nicht auf das Chevron im Link)
+- 0.1.8 (03.12.): Hints auf klickbaren Tabellenzeilen mit Checkbox-Zelle (Napta)
+- 0.1.7 (03.12.): Slack-Fixes (2FA-Hänger, Kanalwechsel per Hint, Fokus, Banner-X, Scroll-Leak); Tests auf Node umgestellt
 - 0.1.6 (26.11.): Hints/HUD/Suche/Vomnibar über modalen `<dialog>`s (LinkedIn-Profil), bei offenem Dialog keine Scrollbereiche
   dahinter. Erster Tag-Lauf scheiterte am BOM in manifest.json (Commit 1231fb3, nichts bei AMO), repariert in 26cd26a
 - 0.1.5 (13.11.): `gg`/`G` in column-reverse-Verläufen richtig, gewählter Scrollbereich bleibt am Rand Ziel (springt nicht auf andere Scroller)
