@@ -335,6 +335,13 @@ async function peekNewTab(main, withY = false) {
       await closeWin(); await switchTo(main);
     }
 
+    for (const p of ["long.html?eins", "long.html?zwei", "long.html?drei"]) await open(`${base}/${p}`);
+    await open(`${base}/find.html`);
+    await keys("o"); await sleep(300); await keys("localh"); await sleep(600);
+    const urls = await js(`${vb} return [...r.querySelectorAll('input + div > div')].map(d => d.lastChild.textContent).join(' ')`);
+    check(/^\s*http:\/\/localhost:8765\/ .*long\.html\?drei .*long\.html\?zwei .*long\.html\?eins/.test(urls), `Domain-Treffer: Startseite, dann zuletzt besuchte (${urls})`);
+    await keys(esc); await sleep(200);
+
     section("Modaler Dialog (Top-Layer)");
     await open(`${base}/modal.html`);
     await keys("f"); await sleep(300);

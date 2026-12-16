@@ -42,4 +42,51 @@ eq(m("https://google.com"), "<c-j>,1", "*.google.com bare");
 eq(m("https://x.de/a"), "off", "regex aus");
 eq(m("https://a.de/pxx/q1"), "z", "glob");
 eq(m("https://evilreddit.com/"), null, "kein suffix-match");
+const hr = (q, u) => VK.hostRank(q.split(" "), u);
+eq(hr("klein", "https://www.kleinanzeigen.de/s-x"), 2, "hostRank: Domain-Anfang");
+eq(hr("kleinanzeigen.de", "https://www.kleinanzeigen.de/"), 2, "hostRank: ganze Domain");
+eq(hr("https://www.kleinanzeigen.de/s-x", "https://www.kleinanzeigen.de/s-x"), 2, "hostRank: ganze URL");
+eq(hr("mail", "https://mail.google.com/"), 2, "hostRank: Subdomain");
+eq(hr("anzeigen", "https://www.kleinanzeigen.de/"), 1, "hostRank: mitten in der Domain");
+eq(hr("klein", "https://www.google.com/search?q=klein"), 0, "hostRank: nur im Pfad");
+eq(hr("de", "https://www.heise.de/"), 0, "hostRank: TLD zählt nicht");
+eq(hr("fahrrad klein", "https://www.kleinanzeigen.de/fahrrad"), 2, "hostRank: ein Wort genügt");
+eq(hr("local", "http://localhost:8765/"), 2, "hostRank: Host ohne TLD");
 eq(rules[4].error ? "err" : "none", "err", "kaputte regex gemeldet");
+
+// Vomnibar-Reihenfolge: echtes background.js mit nachgebildeter browser-API
+(async () => {
+  const stub = new Proxy(function () {}, { get: (_, k) => k === "then" ? undefined : stub, apply: () => stub });
+  const ka = "https://www.kleinanzeigen.de/";
+  const visited = [   // wie Firefox: neueste zuerst
+    { url: "https://www.google.com/search?q=klein", title: "klein klein", lastVisitTime: 90 },
+    { url: ka + "s-anzeige/3", title: "Fahrrad", lastVisitTime: 80 },
+    { url: ka + "s-anzeige/2", title: "Kleinanzeigen: Sofa", lastVisitTime: 70 },
+    { url: "https://example.com/klein", title: "Klein", lastVisitTime: 60 },
+    { url: ka, title: "Kleinanzeigen", lastVisitTime: 50 },
+  ];
+  const api = {
+    history: { search: async () => visited },
+    tabs: { query: async () => [{ id: 1, url: "https://a.de/" }, { id: 2, url: ka + "s-anzeige/2", title: "Sofa", lastAccessed: 99 }] },
+    bookmarks: { search: async () => [{ url: ka, title: "Kleinanzeigen" }, { url: "https://www.kleinwalsertal.com/", title: "Nie besucht" }] },
+  };
+  const browser = new Proxy(api, { get: (o, k) => o[k] ? new Proxy(o[k], { get: (p, q) => p[q] || stub }) : stub });
+  const suggest = new Function("browser", "VK", fs.readFileSync(require("path").join(__dirname, "../background.js"), "utf8") + ";return vomnibarSuggest")(browser, VK);
+  const r = await suggest("omni", "klein", { id: 1 });
+  eq(r.map(x => x.url || x.kind), [ka, ka + "s-anzeige/3", ka + "s-anzeige/2", "https://www.kleinwalsertal.com/",
+    "https://www.google.com/search?q=klein", "https://example.com/klein", "typed"], "Vomnibar: Startseite, dann Verlauf chronologisch, Suche unten");
+  eq(r[2].kind, "tab", "Vomnibar: offener Tab bleibt Tab, sortiert nach Besuch");
+  eq((await suggest("omni", "", { id: 1 })).map(x => x.url), visited.map(x => x.url), "Vomnibar: ohne Eingabe rein chronologisch");
+  const first = async (q, ...urls) => {
+    visited.splice(0, Infinity, ...urls.map((url, i) => ({ url, title: "", lastVisitTime: 100 - i })));
+    const f = (await suggest("omni", q, { id: 1 }))[0];
+    return f.url || f.kind;
+  };
+  const gm = "https://mail.google.com/mail/u/0/", g = "https://www.google.com/search?q=x";
+  eq(await first("mail", gm), "https://mail.google.com/", "Startseite nie besucht, trotzdem zuerst");
+  eq(await first("google", gm, g), "https://www.google.com/", "google -> google.com vor mail.google.com");
+  eq(await first("google.com", gm), "typed", "getippte Domain wird nicht durch Subdomain ersetzt");
+  eq(await first("mail.goo", gm), "https://mail.google.com/", "angefangene Domain mit Punkt");
+  eq(await first("google.com/search", g), "typed", "Eingabe mit Pfad bleibt oben");
+  eq(await first("search", g), "typed", "ohne Domain-Treffer bleibt die Suche oben");
+})();

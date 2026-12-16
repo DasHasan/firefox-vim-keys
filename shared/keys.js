@@ -267,5 +267,21 @@ unmap <f1>
     });
   }
 
-  return { COMMANDS, DEFAULT_MAPPINGS, HINT_CHARS, hintLabels, parseKeySeq, keyName, parseMappings, parsePassKeys, compileRules, matchRules };
+  // Wie gut treffen die Suchwörter die Domain? 2 = Anfang eines Domain-Teils ("klein" -> www.kleinanzeigen.de),
+  // 1 = mitten in der Domain, 0 = gar nicht. Die TLD zählt nur mit, wenn das Suchwort einen Punkt enthält.
+  function hostRank(terms, url) {
+    let host;
+    try { host = "." + new URL(url).hostname.replace(/^www\./, ""); } catch { return 0; }
+    const name = host.replace(/(.)\.[^.]+$/, "$1");
+    let best = 0;
+    for (const t of terms) {
+      const w = t.toLowerCase().replace(/^[a-z][\w+.-]*:\/\//, "").replace(/^www\./, "").replace(/[/:?#].*$/, "");
+      if (!w) continue;
+      const h = w.includes(".") ? host : name;
+      best = Math.max(best, h.includes("." + w) ? 2 : h.includes(w) ? 1 : 0);
+    }
+    return best;
+  }
+
+  return { COMMANDS, DEFAULT_MAPPINGS, HINT_CHARS, hintLabels, hostRank, parseKeySeq, keyName, parseMappings, parsePassKeys, compileRules, matchRules };
 })();

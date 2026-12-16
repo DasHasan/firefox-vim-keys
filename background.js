@@ -52,7 +52,8 @@ async function gotoMark(url, pos) {
   await browser.tabs.sendMessage(tab.id, { type: "scrollTo", pos }, { frameId: 0 });
 }
 
-// Vomnibar-Vorschläge: alle Suchwörter müssen in Titel oder URL vorkommen; Treffer im Titel zählen mehr
+// Vomnibar-Vorschläge: alle Suchwörter müssen in Titel oder URL vorkommen. Tabs/Lesezeichen (T, b): Treffer im Titel
+// zählen mehr. Omni (o, O): Treffer in der Domain zuerst (VK.hostRank), innerhalb davon zuletzt besuchte zuerst
 const isWebUrl = u => /^(https?|ftp|file):/.test(u || "");
 
 function score(terms, title, url) {
@@ -67,31 +68,54 @@ function score(terms, title, url) {
 async function vomnibarSuggest(mode, query, tab) {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
   const out = [], seen = new Set();
-  const add = (kind, list, bonus) => {
+  const add = (kind, list) => {
     for (const x of list) {
       if (!x.url || seen.has(x.url) || kind !== "tab" && !isWebUrl(x.url)) continue;
       const s = score(terms, x.title, x.url);
       if (s < 0) continue;
       seen.add(x.url);
-      out.push({ kind, title: x.title, url: x.url, tabId: kind === "tab" ? x.id : undefined, s: s + bonus });
+      out.push({ kind, title: x.title, url: x.url, tabId: kind === "tab" ? x.id : undefined, s,
+        time: x.lastVisitTime || x.lastAccessed || 0 });
     }
   };
   if (mode === "tabs") {
-    add("tab", (await browser.tabs.query({})).filter(t => t.id !== tab.id), 0);
+    add("tab", (await browser.tabs.query({})).filter(t => t.id !== tab.id));
     return terms.length ? out.sort((a, b) => b.s - a.s) : out;
   }
   if (mode === "bookmarks") {
-    add("bookmark", terms.length ? await browser.bookmarks.search(query) : await browser.bookmarks.getRecent(20), 0);
+    add("bookmark", terms.length ? await browser.bookmarks.search(query) : await browser.bookmarks.getRecent(20));
     return out.sort((a, b) => b.s - a.s).slice(0, 20);
   }
+  const visited = await browser.history.search({ text: terms.length ? terms[0] : "", startTime: 0, maxResults: 1000 });
   if (terms.length) {
-    add("tab", (await browser.tabs.query({})).filter(t => t.id !== tab.id), 1);
-    add("bookmark", await browser.bookmarks.search(terms[0]), 1);
+    add("tab", (await browser.tabs.query({})).filter(t => t.id !== tab.id));
+    add("bookmark", await browser.bookmarks.search(terms[0]));
   }
-  add("history", await browser.history.search({ text: terms.length ? terms[0] : "", startTime: 0, maxResults: 200 }), 0);
-  const ranked = (terms.length ? out.sort((a, b) => b.s - a.s) : out).slice(0, 15);
-  if (query) ranked.unshift({ kind: "typed", text: query, title: (looksLikeUrl(query) ? "Öffnen: " : "Suchen: ") + query });
-  return ranked;
+  add("history", visited);
+  // auch bei Tabs und Lesezeichen zählt der letzte Besuch, soweit im Verlauf bekannt
+  const visitTime = new Map(visited.map(h => [h.url, h.lastVisitTime]));
+  for (const x of out) { x.time = visitTime.get(x.url) || x.time; x.host = VK.hostRank(terms, x.url); }
+  out.sort((a, b) => b.host - a.host || b.time - a.time);
+  const typed = { kind: "typed", text: query, title: (looksLikeUrl(query) ? "Öffnen: " : "Suchen: ") + query };
+  const base = baseDomain(terms, out);
+  // Domain-Treffer: Startseite zuerst (Enter öffnet sie), dann Verlauf; die Eingabe selbst ganz unten (Pfeil hoch)
+  if (base) return [base, ...out.filter(x => x.url !== base.url).slice(0, 14), typed];
+  return query ? [typed, ...out.slice(0, 15)] : out.slice(0, 15);
+}
+
+// Startseite der gesuchten Domain ("klein" -> https://www.kleinanzeigen.de/), auch wenn nur Unterseiten besucht wurden.
+// Nur bei einem einzelnen Wort ohne Pfad/Port. "google" meint eher google.com als mail.google.com; mit Punkt
+// ("heise.de") muss die Domain so anfangen, damit die getippte Adresse nicht durch eine Subdomain ersetzt wird.
+function baseDomain(terms, sorted) {
+  if (terms.length !== 1 || /[/:]/.test(terms[0])) return null;
+  const word = terms[0].replace(/^www\./, "");
+  if (!word) return null;
+  const hits = sorted.filter(x => x.host === 2 && /^https?:/.test(x.url));
+  const hostOf = x => new URL(x.url).hostname.replace(/^www\./, "");
+  const hit = hits.find(x => hostOf(x).startsWith(word)) || (word.includes(".") ? null : hits[0]);
+  if (!hit) return null;
+  const url = new URL(hit.url).origin + "/";
+  return sorted.find(x => x.url === url) || { kind: "history", title: hostOf(hit), url };
 }
 
 async function vomnibarOpen(msg, tab) {
