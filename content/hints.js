@@ -12,7 +12,8 @@ const hints = (() => {
 
   function isClickable(el) {
     switch (el.localName) {
-      case "a": return el.hasAttribute("href") || el.hasAttribute("onclick");
+      // <a> ohne href zählt über role/tabindex weiter unten (Gmail: Zahnrad und Support als <a role=button>)
+      case "a": if (el.hasAttribute("href")) return true; break;
       case "button": case "select": case "textarea": return !el.disabled;
       case "input": return el.type !== "hidden" && !el.disabled;
       case "summary": case "video": case "audio": return true;

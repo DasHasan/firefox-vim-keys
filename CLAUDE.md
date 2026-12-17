@@ -47,8 +47,9 @@ Signatur (0.1.2: ca. 5 Min.) und legt das GitHub-Release mit `vim-keys-<v>.xpi` 
 (AMO-API-Schlüssel; Secret nicht per PowerShell-Pipe setzen, sondern interaktiv `gh secret set`). Push von Workflow-Dateien
 braucht `gh auth refresh -s workflow`. Fallback von Hand: AMO-Entwicklerecke → Neue Version, „Selbständig“, Quelltext „Nein“.
 
-## Stand (16.12.2026)
+## Stand (17.12.2026)
 - `CLAUDE.md` ist global per `~/.gitignore` ausgeschlossen, hier mit `git add -f` eingecheckt
+- 0.1.11 (17.12.): Hints auf `<a>` ohne href mit role/tabindex (Gmail: Zahnrad, Support-„?“)
 - 0.1.10 (16.12.): Vomnibar `o`/`O`: Startseite der getroffenen Domain zuerst (Enter öffnet sie), dann Verlauf chronologisch
   (Domain-Treffer vor Titel/Pfad, `VK.hostRank`), „Suchen: …“ dann ganz unten (Pfeil hoch)
 - 0.1.9 (09.12.): Confluence-Seitenbaum-Links per Hint öffnen (Klick nicht auf das Chevron im Link)
