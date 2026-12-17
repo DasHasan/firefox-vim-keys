@@ -22,9 +22,23 @@ const hints = (() => {
     if (el.hasAttribute("onclick") || ROLES.test(el.getAttribute("role") || "")) return true;
     const ti = el.getAttribute("tabindex");
     if (ti !== null && +ti >= 0) return true;
+    // ziehbare Listeneinträge (Slack: DM-Liste, Zeile ohne Rolle/Zeiger-Cursor); keine Hülle um einen Knopf, der sie füllt
+    if (el.getAttribute("draggable") === "true" && !fillingControl(el)) return true;
     // Web-Apps mit JS-Klickhandlern: Zeiger-Cursor, aber nur das äußerste Element
     const parent = el.parentElement || el.getRootNode().host;
-    return getComputedStyle(el).cursor === "pointer" && parent && getComputedStyle(parent).cursor !== "pointer";
+    if (getComputedStyle(el).cursor !== "pointer" || !parent || getComputedStyle(parent).cursor === "pointer") return false;
+    // nicht noch einmal im ziehbaren Listeneintrag (Slack-DM: Avatar), der hat schon einen Hint
+    const row = parent.closest?.('[draggable="true"]');
+    return !(row && !row.matches(CONTROL) && !fillingControl(row));
+  }
+
+  function fillingControl(el) {
+    const r = el.getBoundingClientRect(), area = r.width * r.height;
+    for (const c of el.querySelectorAll(CONTROL)) {
+      const cr = c.getBoundingClientRect();
+      if (cr.width * cr.height >= area / 2) return true;
+    }
+    return false;
   }
 
   const hitAt = (el, x, y) => (el.getRootNode().elementFromPoint || document.elementFromPoint).call(el.getRootNode(), x, y);

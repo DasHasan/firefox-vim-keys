@@ -136,7 +136,7 @@ async function peekNewTab(main, withY = false) {
     const log = () => js('return log.join("|")');
     await open(`${base}/hints.html`);
     await keys("f"); await sleep(200);
-    let l = await labels(); check(l === "s,a,d,j,k,l,e,w", `f markiert 8 sichtbare Elemente, verdeckter Link fehlt (${l})`);
+    let l = await labels(); check(l === "s,a,d,j,k,l,e,w,c", `f markiert 9 sichtbare Elemente, verdeckter Link fehlt (${l})`);
     await keys(esc); check(await labels() === "", "Esc beendet Hints");
     await keys("ff"); check(await labels() === "", "f f beendet Hints");
     await keys("F"); await keys("F"); check(await labels() === "", "F F beendet Hints");
@@ -150,6 +150,7 @@ async function peekNewTab(main, withY = false) {
     await keys("fe"); await sleep(200); check(await js("return document.activeElement.id") === "inp", "f e fokussiert Eingabefeld");
     await keys(esc);
     await keys("fw"); await sleep(200); check((await log()).endsWith("click:abtn"), "f w klickt <a role=button> ohne href (Gmail-Zahnrad)");
+    await keys("fc"); await sleep(200); check((await log()).endsWith("click:drow"), "f c klickt ziehbare Zeile (Slack-DM), Avatar darin ohne eigenen Hint");
     await ff.chord([ctrl, shift, "F"]); await keys("k"); await sleep(200);
     l = await log(); check(l.includes("hover"), `<c-s-f> k löst Hover aus (${l})`);
     await ff.chord([ctrl, alt, "f"]); await keys("j"); await sleep(200);

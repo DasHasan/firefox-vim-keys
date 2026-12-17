@@ -9,11 +9,13 @@
   <div class="box" id="ptr" style="cursor:pointer">Zeiger</div>
   <input id="inp">
   <a class="box" id="abtn" role="button" tabindex="0">Zahnrad</a>
+  <div class="box" id="drow" draggable="true"><span id="ava" style="cursor:pointer">[A]</span> DM-Zeile</div>
   <span id="wrap"><a id="covered" href="#verdeckt">verdeckt</a><span id="cover"></span></span>
   <script>
     window.log = [];
     b.onclick = () => log.push("click:b");
     abtn.addEventListener("click", () => log.push("click:abtn"));
+    drow.addEventListener("click", () => log.push("click:drow"));
     ptr.addEventListener("click", () => log.push("click:ptr"));
     ctx.addEventListener("contextmenu", e => { e.preventDefault(); log.push("ctx:" + e.button); });
     hov.addEventListener("mouseover", () => log.push("hover"));

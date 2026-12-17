@@ -49,6 +49,7 @@ braucht `gh auth refresh -s workflow`. Fallback von Hand: AMO-Entwicklerecke →
 
 ## Stand (17.12.2026)
 - `CLAUDE.md` ist global per `~/.gitignore` ausgeschlossen, hier mit `git add -f` eingecheckt
+- 0.1.12 (17.12.): Hints auf ziehbaren Listeneinträgen (`draggable`, Slack-DM-Liste), Avatar darin ohne eigenen Hint
 - 0.1.11 (17.12.): Hints auf `<a>` ohne href mit role/tabindex (Gmail: Zahnrad, Support-„?“)
 - 0.1.10 (16.12.): Vomnibar `o`/`O`: Startseite der getroffenen Domain zuerst (Enter öffnet sie), dann Verlauf chronologisch
   (Domain-Treffer vor Titel/Pfad, `VK.hostRank`), „Suchen: …“ dann ganz unten (Pfeil hoch)
